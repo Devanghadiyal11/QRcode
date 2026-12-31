@@ -1,0 +1,1480 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MoneyTrack | Personal Finance Manager</title>
+
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+<script src="https://unpkg.com/lucide@latest"></script>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+<script>
+tailwind.config = {
+  theme: {
+    extend: {
+      fontFamily: {
+        sans: ['Inter', 'sans-serif']
+      },
+      colors: {
+        brand: {
+          50: '#eef2ff',
+          100: '#e0e7ff',
+          500: '#6366f1',
+          600: '#4f46e5',
+          700: '#4338ca',
+          900: '#1e1b4b'
+        }
+      },
+      boxShadow: {
+        soft: '0 4px 24px rgba(15,23,42,0.045)',
+        card: '0 2px 12px rgba(15,23,42,0.04)'
+      }
+    }
+  }
+}
+</script>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+  font-family: Inter, sans-serif;
+  background: #f7f8fc;
+  color: #0f172a;
+}
+
+button, input, select { font-family: inherit; }
+
+button { transition: all .2s ease; }
+
+.card {
+  background: white;
+  border: 1px solid #e9edf4;
+  border-radius: 18px;
+  box-shadow: 0 2px 12px rgba(15,23,42,.035);
+}
+
+.input-field {
+  width: 100%;
+  padding: 11px 13px;
+  border: 1px solid #e2e8f0;
+  border-radius: 11px;
+  outline: none;
+  background: #fff;
+  font-size: 13px;
+  color: #0f172a;
+  margin-top: 6px;
+  transition: .2s;
+}
+
+.input-field:focus {
+  border-color: #6366f1;
+  box-shadow: 0 0 0 3px rgba(99,102,241,.11);
+}
+
+.input-field::placeholder { color: #a1a9b7; }
+
+.field-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: #475569;
+}
+
+.modal-overlay {
+  background: rgba(15,23,42,.55);
+  backdrop-filter: blur(5px);
+}
+
+.modal-box {
+  animation: modalIn .2s ease-out;
+}
+
+@keyframes modalIn {
+  from { opacity: 0; transform: translateY(12px) scale(.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.pill-btn {
+  border-radius: 10px;
+  padding: 8px 13px;
+  font-size: 11px;
+  font-weight: 600;
+  border: 1px solid #e2e8f0;
+  background: white;
+  color: #64748b;
+  white-space: nowrap;
+}
+
+.pill-btn.active {
+  background: #eef2ff;
+  border-color: #c7d2fe;
+  color: #4338ca;
+}
+
+.transaction-card {
+  transition: transform .2s, box-shadow .2s;
+}
+
+.transaction-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 25px rgba(15,23,42,.07);
+}
+
+.progress-track {
+  height: 6px;
+  background: #f1f5f9;
+  border-radius: 20px;
+  overflow: hidden;
+}
+
+.progress-fill {
+  height: 100%;
+  border-radius: 20px;
+  transition: width .3s;
+}
+
+.icon-box {
+  width: 42px;
+  height: 42px;
+  border-radius: 13px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.modal-scroll {
+  max-height: 90vh;
+  overflow-y: auto;
+}
+
+#toast {
+  animation: toastIn .2s ease;
+}
+
+@keyframes toastIn {
+  from { opacity: 0; transform: translate(-50%, 10px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+
+@media(max-width: 640px) {
+  .desktop-label { display: none; }
+  .modal-scroll { max-height: 94vh; }
+}
+</style>
+</head>
+
+<body class="min-h-screen antialiased">
+
+<!-- HEADER -->
+<header class="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-slate-200">
+  <div class="max-w-6xl mx-auto px-4 sm:px-6 h-[70px] flex items-center justify-between gap-3">
+
+    <div class="flex items-center gap-3">
+      <div class="w-10 h-10 rounded-xl bg-indigo-600 flex items-center justify-center shadow-lg shadow-indigo-200">
+        <i data-lucide="wallet" class="text-white w-5 h-5"></i>
+      </div>
+
+      <div>
+        <h1 class="text-base font-extrabold tracking-tight text-slate-900">MoneyTrack</h1>
+        <div class="flex items-center gap-1.5">
+          <span id="syncDot" class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
+          <p id="syncStatus" class="text-[10px] text-slate-500 font-medium">Connecting...</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2">
+      <button onclick="openSettingsModal()"
+        class="w-9 h-9 flex items-center justify-center rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-600"
+        title="Settings">
+        <i data-lucide="settings" class="w-4 h-4"></i>
+      </button>
+
+      <button onclick="loadData()"
+        class="w-9 h-9 flex items-center justify-center rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-600"
+        title="Refresh">
+        <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+      </button>
+
+      <button onclick="openFormModal()"
+        class="flex items-center gap-2 px-3.5 sm:px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-md shadow-indigo-200">
+        <i data-lucide="plus" class="w-4 h-4"></i>
+        <span class="hidden sm:inline">Add Entry</span>
+        <span class="sm:hidden">Add</span>
+      </button>
+    </div>
+  </div>
+</header>
+
+
+<main class="max-w-6xl mx-auto px-4 sm:px-6 py-7 space-y-6">
+
+  <!-- PAGE HEADING -->
+  <section class="flex flex-wrap items-end justify-between gap-3">
+    <div>
+      <p class="text-xs font-semibold text-indigo-600 mb-1">PERSONAL FINANCE</p>
+      <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900">
+        Financial Overview
+      </h2>
+      <p class="text-xs text-slate-500 mt-1">Keep track of every rupee you lend and borrow.</p>
+    </div>
+
+    <div class="flex items-center gap-2 text-[11px] text-slate-500 bg-white border border-slate-200 rounded-lg px-3 py-2">
+      <i data-lucide="calendar-days" class="w-3.5 h-3.5"></i>
+      <span id="currentDate"></span>
+    </div>
+  </section>
+
+
+  <!-- MAIN BALANCE CARD -->
+  <section class="relative overflow-hidden rounded-2xl bg-[#172554] p-5 sm:p-7 text-white shadow-xl shadow-blue-950/10">
+
+    <div class="absolute -right-12 -top-24 w-64 h-64 rounded-full border border-white/10"></div>
+    <div class="absolute -right-4 -bottom-36 w-64 h-64 rounded-full border border-white/10"></div>
+
+    <div class="relative z-10">
+
+      <div class="flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2 text-blue-200">
+          <i data-lucide="chart-no-axes-combined" class="w-4 h-4"></i>
+          <span class="text-[11px] font-semibold tracking-wider uppercase">Overall Net Balance</span>
+        </div>
+
+        <span class="px-2.5 py-1 rounded-full bg-white/10 text-[10px] text-blue-100">
+          Live Overview
+        </span>
+      </div>
+
+      <h2 id="statNet" class="text-3xl sm:text-4xl font-extrabold tracking-tight mt-4">
+        ₹0
+      </h2>
+
+      <p id="netDescription" class="text-[11px] text-blue-200 mt-2">
+        Your receivables minus payables
+      </p>
+
+      <div class="grid grid-cols-2 gap-4 mt-7 pt-5 border-t border-white/15">
+
+        <div>
+          <div class="flex items-center gap-2 text-emerald-300 mb-2">
+            <i data-lucide="trending-up" class="w-4 h-4"></i>
+            <span class="text-[10px] font-semibold">YOU WILL RECEIVE</span>
+          </div>
+          <p id="statReceive" class="text-xl sm:text-2xl font-bold">₹0</p>
+          <p class="text-[10px] text-blue-200 mt-1">Outstanding lent amount</p>
+        </div>
+
+        <div>
+          <div class="flex items-center gap-2 text-rose-300 mb-2">
+            <i data-lucide="trending-down" class="w-4 h-4"></i>
+            <span class="text-[10px] font-semibold">YOU WILL PAY</span>
+          </div>
+          <p id="statPay" class="text-xl sm:text-2xl font-bold">₹0</p>
+          <p class="text-[10px] text-blue-200 mt-1">Outstanding borrowed amount</p>
+        </div>
+
+      </div>
+    </div>
+  </section>
+
+
+  <!-- STATISTICS -->
+  <section class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+
+    <div class="card p-4">
+      <div class="flex items-center justify-between mb-3">
+        <span class="text-[11px] font-semibold text-slate-500">Money to Receive</span>
+        <div class="icon-box bg-emerald-50 text-emerald-600 w-9 h-9">
+          <i data-lucide="arrow-down-left" class="w-4 h-4"></i>
+        </div>
+      </div>
+      <p id="statReceiveSmall" class="text-xl font-extrabold text-slate-900">₹0</p>
+      <p class="text-[10px] text-slate-400 mt-1">From people</p>
+    </div>
+
+    <div class="card p-4">
+      <div class="flex items-center justify-between mb-3">
+        <span class="text-[11px] font-semibold text-slate-500">Money to Pay</span>
+        <div class="icon-box bg-rose-50 text-rose-600 w-9 h-9">
+          <i data-lucide="arrow-up-right" class="w-4 h-4"></i>
+        </div>
+      </div>
+      <p id="statPaySmall" class="text-xl font-extrabold text-slate-900">₹0</p>
+      <p class="text-[10px] text-slate-400 mt-1">To people</p>
+    </div>
+
+    <div class="card p-4">
+      <div class="flex items-center justify-between mb-3">
+        <span class="text-[11px] font-semibold text-slate-500">Pending Items</span>
+        <div class="icon-box bg-amber-50 text-amber-600 w-9 h-9">
+          <i data-lucide="clock-3" class="w-4 h-4"></i>
+        </div>
+      </div>
+      <p id="statPending" class="text-xl font-extrabold text-slate-900">0</p>
+      <p class="text-[10px] text-slate-400 mt-1">Unsettled entries</p>
+    </div>
+
+    <div class="card p-4">
+      <div class="flex items-center justify-between mb-3">
+        <span class="text-[11px] font-semibold text-slate-500">Overdue Items</span>
+        <div class="icon-box bg-rose-50 text-rose-600 w-9 h-9">
+          <i data-lucide="alert-circle" class="w-4 h-4"></i>
+        </div>
+      </div>
+      <p id="statOverdue" class="text-xl font-extrabold text-slate-900">0</p>
+      <p id="statOverdueText" class="text-[10px] text-slate-400 mt-1">All on track</p>
+    </div>
+
+  </section>
+
+
+  <!-- TRANSACTION SECTION -->
+  <section class="space-y-4">
+
+    <div class="flex items-center justify-between gap-3">
+      <div>
+        <h3 class="text-lg font-extrabold text-slate-900">Transactions</h3>
+        <p class="text-[11px] text-slate-500 mt-1">Manage your lending and borrowing records.</p>
+      </div>
+
+      <span id="recordCount" class="text-[10px] font-semibold bg-white border border-slate-200 px-3 py-2 rounded-lg text-slate-500">
+        0 Records
+      </span>
+    </div>
+
+
+    <!-- SEARCH -->
+    <div class="card p-3 flex flex-col sm:flex-row gap-3 sm:items-center">
+
+      <div class="relative flex-1">
+        <i data-lucide="search" class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400"></i>
+
+        <input id="searchInput"
+          oninput="renderList()"
+          type="text"
+          placeholder="Search name, phone or note..."
+          class="w-full pl-9 pr-3 py-2.5 text-xs bg-slate-50 border border-transparent rounded-xl outline-none focus:border-indigo-300 focus:bg-white">
+      </div>
+
+      <div id="filterPills" class="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
+        <button data-filter="all" onclick="setFilter('all')" class="pill-btn active">All</button>
+        <button data-filter="Lent" onclick="setFilter('Lent')" class="pill-btn">Lent</button>
+        <button data-filter="Borrowed" onclick="setFilter('Borrowed')" class="pill-btn">Borrowed</button>
+        <button data-filter="Open" onclick="setFilter('Open')" class="pill-btn">Unpaid</button>
+        <button data-filter="Overdue" onclick="setFilter('Overdue')" class="pill-btn">Overdue</button>
+        <button data-filter="Paid" onclick="setFilter('Paid')" class="pill-btn">Paid</button>
+      </div>
+
+    </div>
+
+
+    <!-- TRANSACTION LIST -->
+    <section id="cardList" class="grid grid-cols-1 lg:grid-cols-2 gap-4"></section>
+
+  </section>
+
+  <footer class="text-center py-5 border-t border-slate-200">
+    <p class="text-[10px] text-slate-400">MoneyTrack · Manage your money smartly.</p>
+  </footer>
+
+</main>
+
+
+<!-- ADD / EDIT MODAL -->
+<div id="formModal" class="hidden fixed inset-0 modal-overlay z-50 flex items-center justify-center p-3 sm:p-4">
+
+  <form onsubmit="saveEntry(event)"
+    class="modal-box modal-scroll bg-white rounded-2xl shadow-2xl w-full max-w-lg p-5 sm:p-6 space-y-5">
+
+    <div class="flex items-center justify-between">
+      <div>
+        <h2 id="formTitle" class="text-lg font-extrabold">Add New Entry</h2>
+        <p class="text-[11px] text-slate-500 mt-1">Enter the transaction details below.</p>
+      </div>
+      <button type="button" onclick="closeModal('formModal')" class="w-8 h-8 rounded-lg hover:bg-slate-100 text-slate-400">
+        <i data-lucide="x" class="w-5 h-5"></i>
+      </button>
+    </div>
+
+    <input type="hidden" id="entryId">
+
+    <div>
+      <label class="field-label">TRANSACTION TYPE</label>
+
+      <div class="grid grid-cols-2 gap-2 mt-2 p-1 bg-slate-100 rounded-xl">
+
+        <button type="button" id="btnLent" onclick="setFormType('Lent')"
+          class="py-3 text-xs font-bold rounded-lg bg-white text-emerald-700 shadow-sm">
+          <i data-lucide="arrow-up-right" class="w-4 h-4 inline mr-1"></i>
+          Lent (I Gave)
+        </button>
+
+        <button type="button" id="btnBorrowed" onclick="setFormType('Borrowed')"
+          class="py-3 text-xs font-bold rounded-lg text-slate-500">
+          <i data-lucide="arrow-down-left" class="w-4 h-4 inline mr-1"></i>
+          Borrowed (I Took)
+        </button>
+
+      </div>
+
+      <input type="hidden" id="type" value="Lent">
+    </div>
+
+
+    <div>
+      <label class="field-label">PERSON NAME *</label>
+      <input id="person" required maxlength="100" placeholder="Enter person's full name" class="input-field">
+    </div>
+
+
+    <div class="grid grid-cols-2 gap-3">
+
+      <div>
+        <label class="field-label">TOTAL AMOUNT (₹) *</label>
+        <input id="amount" type="number" step="0.01" min="0.01" required placeholder="1000" class="input-field">
+      </div>
+
+      <div>
+        <label class="field-label">PAID SO FAR (₹)</label>
+        <input id="paid" type="number" step="0.01" min="0" value="0" required class="input-field">
+      </div>
+
+    </div>
+
+
+    <div class="grid grid-cols-2 gap-3">
+
+      <div>
+        <label class="field-label">PHONE NUMBER</label>
+        <input id="phone" type="tel" maxlength="15" placeholder="9876543210" class="input-field">
+      </div>
+
+      <div>
+        <label class="field-label">ENTRY DATE</label>
+        <input id="date" type="date" class="input-field">
+      </div>
+
+    </div>
+
+
+    <div>
+      <label class="field-label">DUE DATE</label>
+      <input id="dueDate" type="date" class="input-field">
+    </div>
+
+
+    <div>
+      <label class="field-label">NOTE / DESCRIPTION</label>
+      <input id="note" maxlength="250" placeholder="Dinner, petrol, personal loan..." class="input-field">
+    </div>
+
+
+    <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
+
+      <button type="button" onclick="closeModal('formModal')"
+        class="px-4 py-2.5 text-xs font-semibold rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600">
+        Cancel
+      </button>
+
+      <button type="submit"
+        class="px-5 py-2.5 text-xs font-bold rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white shadow-md shadow-indigo-100">
+        Save Entry
+      </button>
+
+    </div>
+
+  </form>
+</div>
+
+
+<!-- PAYMENT MODAL (logs to Payments tab) -->
+<div id="payModal" class="hidden fixed inset-0 modal-overlay z-50 flex items-center justify-center p-4">
+
+  <form onsubmit="submitQuickPay(event)" class="modal-box modal-scroll bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6 space-y-4">
+
+    <div class="flex items-center justify-between">
+      <h2 class="text-lg font-extrabold">Record Payment</h2>
+      <button type="button" onclick="closeModal('payModal')" class="text-slate-400 hover:text-slate-700">
+        <i data-lucide="x" class="w-5 h-5"></i>
+      </button>
+    </div>
+
+    <div class="bg-emerald-50 rounded-xl p-4">
+      <p class="text-[10px] font-bold text-emerald-700 uppercase">Outstanding Balance</p>
+      <p id="paySubtitle" class="text-sm font-bold text-emerald-900 mt-1"></p>
+    </div>
+
+    <input type="hidden" id="payEntryId">
+
+    <div>
+      <label class="field-label">PAYMENT AMOUNT (₹)</label>
+      <input id="payAmount" type="number" step="0.01" min="0.01" required class="input-field">
+    </div>
+
+    <div class="grid grid-cols-2 gap-3">
+      <div>
+        <label class="field-label">PAYMENT DATE</label>
+        <input id="payDate" type="date" class="input-field">
+      </div>
+      <div>
+        <label class="field-label">METHOD</label>
+        <select id="payMethod" class="input-field">
+          <option value="UPI">UPI</option>
+          <option value="Cash">Cash</option>
+          <option value="Bank Transfer">Bank Transfer</option>
+          <option value="Card">Card</option>
+        </select>
+      </div>
+    </div>
+
+    <div>
+      <label class="field-label">NOTE (OPTIONAL)</label>
+      <input id="payNote" maxlength="200" placeholder="e.g., GPay, partial settlement" class="input-field">
+    </div>
+
+    <button type="button" onclick="fillFullBalance()"
+      class="w-full py-2.5 text-xs font-bold text-emerald-700 bg-emerald-50 rounded-xl hover:bg-emerald-100">
+      Fill Full Outstanding Amount
+    </button>
+
+    <div class="flex gap-2">
+      <button type="button" onclick="closeModal('payModal')" class="flex-1 py-2.5 rounded-xl bg-slate-100 text-xs font-semibold">
+        Cancel
+      </button>
+      <button type="submit" class="flex-1 py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-bold">
+        Save Payment
+      </button>
+    </div>
+
+  </form>
+</div>
+
+
+<!-- QR MODAL -->
+<div id="qrModal" class="hidden fixed inset-0 modal-overlay z-50 flex items-center justify-center p-4">
+
+  <div class="modal-box bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6 text-center space-y-4">
+
+    <div class="flex justify-between items-center">
+      <h2 class="text-lg font-extrabold">UPI Payment</h2>
+      <button onclick="closeModal('qrModal')" class="text-slate-400">
+        <i data-lucide="x" class="w-5 h-5"></i>
+      </button>
+    </div>
+
+    <div class="bg-indigo-50 rounded-xl p-4">
+      <div class="icon-box mx-auto bg-indigo-100 text-indigo-600 mb-2">
+        <i data-lucide="qr-code" class="w-5 h-5"></i>
+      </div>
+      <p class="text-xs font-bold text-indigo-900">Scan & Pay</p>
+      <p id="qrSubtitle" class="text-sm font-extrabold text-indigo-700 mt-1"></p>
+    </div>
+
+    <div id="qrContainer" class="mx-auto inline-block bg-white border border-slate-200 rounded-xl p-3"></div>
+
+    <p class="text-[10px] text-slate-400">Scan using any supported UPI application.</p>
+
+    <div class="grid grid-cols-2 gap-2">
+      <button onclick="copyUpiLink()" class="py-2.5 bg-slate-100 rounded-xl text-xs font-bold text-slate-700">
+        <i data-lucide="copy" class="w-3.5 h-3.5 inline mr-1"></i> Copy Link
+      </button>
+
+      <button onclick="downloadQR()" class="py-2.5 bg-indigo-600 rounded-xl text-xs font-bold text-white">
+        <i data-lucide="download" class="w-3.5 h-3.5 inline mr-1"></i> Download
+      </button>
+    </div>
+
+    <a id="waBtn" target="_blank" rel="noopener noreferrer"
+      class="block py-3 bg-emerald-600 hover:bg-emerald-700 rounded-xl text-xs font-bold text-white">
+      <i data-lucide="message-circle" class="w-4 h-4 inline mr-1"></i>
+      Send WhatsApp Reminder
+    </a>
+
+  </div>
+</div>
+
+
+<!-- SETTINGS MODAL -->
+<div id="settingsModal" class="hidden fixed inset-0 modal-overlay z-50 flex items-center justify-center p-4">
+
+  <form onsubmit="saveSettings(event)" class="modal-box modal-scroll bg-white rounded-2xl shadow-2xl w-full max-w-md p-6 space-y-5">
+
+    <div class="flex justify-between items-center">
+      <div>
+        <h2 class="text-lg font-extrabold">Settings</h2>
+        <p class="text-[11px] text-slate-500 mt-1">Configure your payment and sync details.</p>
+      </div>
+      <button type="button" onclick="closeModal('settingsModal')" class="text-slate-400">
+        <i data-lucide="x" class="w-5 h-5"></i>
+      </button>
+    </div>
+
+    <div class="bg-indigo-50 rounded-xl p-3 flex gap-3">
+      <i data-lucide="cloud" class="w-5 h-5 text-indigo-600 shrink-0"></i>
+      <p class="text-[10px] text-indigo-800 leading-relaxed">
+        Connect your Google Apps Script Web App to synchronize your Lending Tracker and Payments tabs.
+      </p>
+    </div>
+
+    <div>
+      <label class="field-label">GOOGLE APPS SCRIPT URL</label>
+      <input id="cfgScriptUrl" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="input-field">
+    </div>
+
+    <div class="border-t border-slate-100 pt-4">
+      <p class="text-xs font-bold text-slate-800 mb-3">UPI PAYMENT DETAILS</p>
+
+      <div class="space-y-3">
+        <div>
+          <label class="field-label">YOUR UPI ID</label>
+          <input id="cfgUpiId" placeholder="yourname@okhdfcbank" class="input-field">
+        </div>
+
+        <div>
+          <label class="field-label">PAYEE NAME</label>
+          <input id="cfgPayeeName" placeholder="Your name" class="input-field">
+        </div>
+      </div>
+    </div>
+
+    <div class="flex justify-end gap-2 border-t border-slate-100 pt-4">
+      <button type="button" onclick="closeModal('settingsModal')" class="px-4 py-2.5 rounded-xl bg-slate-100 text-xs font-semibold">
+        Cancel
+      </button>
+      <button type="submit" class="px-5 py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-bold">
+        Save Settings
+      </button>
+    </div>
+
+  </form>
+</div>
+
+
+<!-- TOAST -->
+<div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-[100] bg-slate-900 text-white rounded-xl px-5 py-3 shadow-xl text-xs font-semibold flex items-center gap-2 whitespace-nowrap">
+  <i data-lucide="check-circle" class="w-4 h-4 text-emerald-400"></i>
+  <span id="toastMessage"></span>
+</div>
+
+
+<script>
+const DEFAULT_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxjykpZQ-Ln-ung2q3mlaRf-BHim27rsbz6RidioZu1kxexKTtSEOeXsZpAhoglGmUn/exec';
+const DEFAULT_UPI_ID = 'yourname@okhdfcbank';
+const DEFAULT_PAYEE_NAME = 'Devang Hadiyal';
+
+let records = [];
+let payments = [];
+let currentFilter = 'all';
+let lastUpiUrl = '';
+let payMaxBalance = 0;
+let toastTimer = null;
+
+function getCfg() {
+  return {
+    scriptUrl: localStorage.getItem('mt_script_url') || DEFAULT_SCRIPT_URL,
+    upiId: localStorage.getItem('mt_upi_id') || DEFAULT_UPI_ID,
+    payeeName: localStorage.getItem('mt_payee_name') || DEFAULT_PAYEE_NAME
+  };
+}
+
+function today() {
+  const d = new Date();
+  const offset = d.getTimezoneOffset();
+  return new Date(d.getTime() - offset * 60000).toISOString().slice(0, 10);
+}
+
+function normalizeDate(val) {
+  if (!val) return '';
+
+  const str = String(val).trim();
+  const match = str.match(/^(\d{4}-\d{2}-\d{2})/);
+
+  if (match) return match[1];
+
+  const d = new Date(str);
+  if (isNaN(d.getTime())) return '';
+
+  return d.toISOString().slice(0, 10);
+}
+
+function escapeHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function formatINR(num) {
+  return '₹' + Number(num || 0).toLocaleString('en-IN', {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2
+  });
+}
+
+function computeStatus(amount, paid, dueDate) {
+  if (paid >= amount && amount > 0) return 'Paid';
+  if (paid > 0) return 'Partial';
+  const dueStr = normalizeDate(dueDate);
+  if (dueStr && dueStr < today()) return 'Overdue';
+  return 'Pending';
+}
+
+function isOverdue(r) {
+  if (r.paid >= r.amount || !r.dueDate) return false;
+  const dueStr = normalizeDate(r.dueDate);
+  if (!dueStr) return false;
+  return dueStr < today();
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  document.getElementById('toastMessage').textContent = msg;
+
+  t.classList.remove('hidden');
+
+  if (toastTimer) clearTimeout(toastTimer);
+
+  toastTimer = setTimeout(() => {
+    t.classList.add('hidden');
+  }, 2600);
+
+  lucide.createIcons();
+}
+
+function setSyncStatus(message, type = 'loading') {
+  document.getElementById('syncStatus').textContent = message;
+
+  const dot = document.getElementById('syncDot');
+
+  const colors = {
+    loading: 'bg-amber-400',
+    success: 'bg-emerald-500',
+    error: 'bg-rose-500'
+  };
+
+  dot.className = `w-1.5 h-1.5 rounded-full ${colors[type] || colors.loading}`;
+}
+
+async function loadData() {
+  const { scriptUrl } = getCfg();
+
+  setSyncStatus('Syncing with Google Sheet...', 'loading');
+
+  try {
+    if (!scriptUrl) throw new Error('Missing script URL');
+
+    const res = await fetch(scriptUrl);
+
+    if (!res.ok) throw new Error('Google Sheet request failed');
+
+    const json = await res.json();
+
+    if (!Array.isArray(json.data)) {
+      throw new Error('Invalid Google Sheet response');
+    }
+
+    records = json.data.map(r => {
+      const amount = Number(r.amount || 0);
+      const paid = Number(r.paid || 0);
+      const dueDate = normalizeDate(r.dueDate);
+      const typeRaw = String(r.type || 'Lent').toLowerCase();
+
+      return {
+        id: String(r.id ?? ''),
+        person: String(r.person ?? ''),
+        phone: String(r.phone ?? ''),
+        type: typeRaw === 'borrowed' ? 'Borrowed' : 'Lent',
+        amount,
+        paid,
+        date: normalizeDate(r.date),
+        dueDate,
+        note: String(r.note ?? ''),
+        status: computeStatus(amount, paid, dueDate)
+      };
+    });
+
+    if (Array.isArray(json.payments)) {
+      payments = json.payments;
+      localStorage.setItem('mt_local_payments', JSON.stringify(payments));
+    }
+
+    localStorage.setItem('mt_local_records', JSON.stringify(records));
+
+    setSyncStatus(`Synced · ${records.length} records`, 'success');
+
+  } catch (err) {
+    try {
+      records = JSON.parse(localStorage.getItem('mt_local_records') || '[]');
+      payments = JSON.parse(localStorage.getItem('mt_local_payments') || '[]');
+    } catch {
+      records = [];
+      payments = [];
+    }
+
+    setSyncStatus('Offline · Saved copy', 'error');
+  }
+
+  renderList();
+}
+
+async function postToSheet(payload) {
+  const { scriptUrl } = getCfg();
+
+  if (!scriptUrl) return;
+
+  try {
+    await fetch(scriptUrl, {
+      method: 'POST',
+      mode: 'no-cors',
+      headers: {
+        'Content-Type': 'text/plain;charset=utf-8'
+      },
+      body: JSON.stringify(payload)
+    });
+  } catch (err) {
+    console.error('Sheet sync error:', err);
+    showToast('Saved locally. Sheet sync may have failed.');
+  }
+}
+
+function setFilter(f) {
+  currentFilter = f;
+
+  document.querySelectorAll('.pill-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.filter === f);
+  });
+
+  renderList();
+}
+
+function renderList() {
+
+  const q = document.getElementById('searchInput').value.trim().toLowerCase();
+
+  let totalReceive = 0;
+  let totalPay = 0;
+  let pendingCount = 0;
+  let overdueCount = 0;
+
+  records.forEach(r => {
+
+    const rem = Math.max(0, r.amount - r.paid);
+
+    if (r.type === 'Lent') totalReceive += rem;
+    else totalPay += rem;
+
+    if (rem > 0) pendingCount++;
+    if (isOverdue(r)) overdueCount++;
+
+  });
+
+  const net = totalReceive - totalPay;
+
+  document.getElementById('statReceive').textContent = formatINR(totalReceive);
+  document.getElementById('statPay').textContent = formatINR(totalPay);
+  document.getElementById('statNet').textContent = (net < 0 ? '-' : '') + formatINR(Math.abs(net));
+
+  document.getElementById('statReceiveSmall').textContent = formatINR(totalReceive);
+  document.getElementById('statPaySmall').textContent = formatINR(totalPay);
+
+  document.getElementById('statPending').textContent = pendingCount;
+  document.getElementById('statOverdue').textContent = overdueCount;
+
+  document.getElementById('statOverdueText').textContent =
+    overdueCount > 0 ? `${overdueCount} require attention` : 'All on track';
+
+  document.getElementById('netDescription').textContent =
+    net > 0 ? 'You are expecting more money than you owe.' :
+    net < 0 ? 'Your outstanding payable amount is higher.' :
+    'Your outstanding receivables and payables are equal.';
+
+  const filtered = records.filter(r => {
+
+    const matchesQ =
+      (r.person || '').toLowerCase().includes(q) ||
+      (r.note || '').toLowerCase().includes(q) ||
+      (r.phone || '').toLowerCase().includes(q);
+
+    const rem = Math.max(0, r.amount - r.paid);
+    const overdue = isOverdue(r);
+
+    let matchesF = true;
+
+    if (currentFilter === 'Lent') matchesF = r.type === 'Lent';
+    else if (currentFilter === 'Borrowed') matchesF = r.type === 'Borrowed';
+    else if (currentFilter === 'Open') matchesF = rem > 0;
+    else if (currentFilter === 'Overdue') matchesF = overdue;
+    else if (currentFilter === 'Paid') matchesF = rem === 0;
+
+    return matchesQ && matchesF;
+  });
+
+  document.getElementById('recordCount').textContent =
+    `${filtered.length} ${filtered.length === 1 ? 'Record' : 'Records'}`;
+
+  const container = document.getElementById('cardList');
+
+  if (filtered.length === 0) {
+
+    container.innerHTML = `
+      <div class="lg:col-span-2 card p-12 text-center">
+        <div class="icon-box bg-indigo-50 text-indigo-500 mx-auto mb-4 w-14 h-14">
+          <i data-lucide="inbox" class="w-6 h-6"></i>
+        </div>
+        <h3 class="font-bold text-slate-800 text-sm">No transactions found</h3>
+        <p class="text-xs text-slate-400 mt-2">
+          Add a new entry or change your search filters.
+        </p>
+        <button onclick="openFormModal()" class="mt-5 px-4 py-2.5 bg-indigo-600 text-white rounded-xl text-xs font-bold">
+          + Add New Entry
+        </button>
+      </div>`;
+
+    lucide.createIcons();
+    return;
+  }
+
+  container.innerHTML = filtered.map(r => {
+
+    const rem = Math.max(0, r.amount - r.paid);
+    const pct = r.amount > 0
+      ? Math.min(100, Math.round((r.paid / r.amount) * 100))
+      : 0;
+
+    const overdue = isOverdue(r);
+    const isLent = r.type === 'Lent';
+
+    let badge = '';
+
+    if (overdue) {
+      badge = '<span class="px-2 py-1 rounded-md text-[9px] font-bold bg-rose-50 text-rose-600">OVERDUE</span>';
+    } else if (rem === 0) {
+      badge = '<span class="px-2 py-1 rounded-md text-[9px] font-bold bg-emerald-50 text-emerald-600">PAID</span>';
+    } else if (r.paid > 0) {
+      badge = '<span class="px-2 py-1 rounded-md text-[9px] font-bold bg-amber-50 text-amber-600">PARTIAL</span>';
+    } else {
+      badge = '<span class="px-2 py-1 rounded-md text-[9px] font-bold bg-slate-100 text-slate-600">PENDING</span>';
+    }
+
+    const id = escapeHtml(r.id);
+
+    return `
+    <article class="transaction-card card p-4 sm:p-5 flex flex-col gap-4">
+
+      <div class="flex justify-between items-start gap-3">
+
+        <div class="flex gap-3 min-w-0">
+
+          <div class="icon-box ${isLent ? 'bg-emerald-50 text-emerald-600' : 'bg-rose-50 text-rose-600'}">
+            <i data-lucide="${isLent ? 'arrow-up-right' : 'arrow-down-left'}" class="w-5 h-5"></i>
+          </div>
+
+          <div class="min-w-0">
+            <div class="flex items-center gap-2 flex-wrap">
+              <h3 class="text-sm font-bold text-slate-900 truncate">${escapeHtml(r.person)}</h3>
+              ${badge}
+            </div>
+
+            <p class="text-[10px] mt-1 ${isLent ? 'text-emerald-600' : 'text-rose-600'} font-semibold">
+              ${isLent ? 'LENT (YOU GAVE)' : 'BORROWED (YOU TOOK)'}
+            </p>
+
+            <p class="text-[10px] text-slate-400 mt-1">
+              ${r.date ? escapeHtml(r.date) : 'No date'}
+              ${r.phone ? ' · ' + escapeHtml(r.phone) : ''}
+            </p>
+          </div>
+
+        </div>
+
+        <div class="text-right shrink-0">
+          <p class="text-[9px] font-semibold text-slate-400 uppercase">Remaining</p>
+          <p class="text-lg font-extrabold ${rem > 0 ? (isLent ? 'text-emerald-600' : 'text-rose-600') : 'text-slate-400'}">
+            ${formatINR(rem)}
+          </p>
+        </div>
+
+      </div>
+
+
+      <div class="bg-slate-50 rounded-xl p-3">
+
+        <div class="flex justify-between text-[10px] mb-2">
+          <span class="text-slate-500">
+            Paid <strong class="text-slate-800">${formatINR(r.paid)}</strong>
+          </span>
+
+          <span class="text-slate-500">
+            Total <strong class="text-slate-800">${formatINR(r.amount)}</strong>
+          </span>
+        </div>
+
+        <div class="progress-track">
+          <div class="progress-fill ${rem === 0 ? 'bg-emerald-500' : isLent ? 'bg-indigo-500' : 'bg-rose-500'}"
+            style="width:${pct}%"></div>
+        </div>
+
+        <div class="flex justify-between mt-2 text-[9px] text-slate-400">
+          <span>${pct}% completed</span>
+          <span>${r.dueDate ? 'Due: ' + escapeHtml(r.dueDate) : 'No due date'}</span>
+        </div>
+
+      </div>
+
+
+      ${r.note ? `
+      <div class="flex gap-2 items-start">
+        <i data-lucide="file-text" class="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5"></i>
+        <p class="text-[10px] text-slate-500 break-words">${escapeHtml(r.note)}</p>
+      </div>` : ''}
+
+
+      <div class="flex items-center justify-between gap-2 border-t border-slate-100 pt-3">
+
+        <div class="flex items-center gap-1.5">
+
+          ${rem > 0 ? `
+          <button onclick="openPayModal('${id}')"
+            class="flex items-center gap-1 px-3 py-2 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-[10px] font-bold">
+            <i data-lucide="plus" class="w-3 h-3"></i>
+            Payment
+          </button>
+
+          <button onclick="openQR('${id}')"
+            class="flex items-center gap-1 px-3 py-2 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[10px] font-bold">
+            <i data-lucide="qr-code" class="w-3 h-3"></i>
+            UPI
+          </button>` : ''}
+
+        </div>
+
+        <div class="flex gap-1.5">
+
+          <button onclick="openFormModal('${id}')"
+            class="w-8 h-8 flex items-center justify-center rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600"
+            title="Edit">
+            <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+          </button>
+
+          <button onclick="deleteEntry('${id}')"
+            class="w-8 h-8 flex items-center justify-center rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600"
+            title="Delete">
+            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+          </button>
+
+        </div>
+
+      </div>
+
+    </article>`;
+
+  }).join('');
+
+  lucide.createIcons();
+}
+
+
+function setFormType(t) {
+
+  const val = String(t || '').toLowerCase() === 'borrowed' ? 'Borrowed' : 'Lent';
+  document.getElementById('type').value = val;
+
+  const lent = val === 'Lent';
+
+  document.getElementById('btnLent').className = lent
+    ? 'py-3 text-xs font-bold rounded-lg bg-white text-emerald-700 shadow-sm'
+    : 'py-3 text-xs font-bold rounded-lg text-slate-500';
+
+  document.getElementById('btnBorrowed').className = !lent
+    ? 'py-3 text-xs font-bold rounded-lg bg-white text-rose-700 shadow-sm'
+    : 'py-3 text-xs font-bold rounded-lg text-slate-500';
+}
+
+
+function openFormModal(id = '') {
+
+  document.getElementById('entryId').value = id;
+
+  if (id) {
+
+    const r = records.find(x => String(x.id) === String(id));
+    if (!r) return;
+
+    document.getElementById('formTitle').textContent = 'Edit Entry';
+
+    document.getElementById('person').value = r.person || '';
+    document.getElementById('phone').value = r.phone || '';
+
+    setFormType(r.type || 'Lent');
+
+    document.getElementById('amount').value = r.amount;
+    document.getElementById('paid').value = r.paid;
+
+    document.getElementById('date').value = normalizeDate(r.date) || today();
+    document.getElementById('dueDate').value = normalizeDate(r.dueDate);
+
+    document.getElementById('note').value = r.note || '';
+
+  } else {
+
+    document.getElementById('formTitle').textContent = 'Add New Entry';
+
+    document.getElementById('person').value = '';
+    document.getElementById('phone').value = '';
+
+    setFormType('Lent');
+
+    document.getElementById('amount').value = '';
+    document.getElementById('paid').value = 0;
+
+    document.getElementById('date').value = today();
+    document.getElementById('dueDate').value = '';
+
+    document.getElementById('note').value = '';
+  }
+
+  document.getElementById('formModal').classList.remove('hidden');
+}
+
+
+async function saveEntry(e) {
+
+  e.preventDefault();
+
+  const id = document.getElementById('entryId').value || String(Date.now());
+
+  const amount = Number(document.getElementById('amount').value);
+  const paid = Number(document.getElementById('paid').value || 0);
+  const dueDate = document.getElementById('dueDate').value;
+
+  if (!Number.isFinite(amount) || amount <= 0) {
+    showToast('Enter a valid amount');
+    return;
+  }
+
+  if (!Number.isFinite(paid) || paid < 0 || paid > amount) {
+    showToast('Paid amount must be between 0 and total amount');
+    return;
+  }
+
+  const item = {
+    id,
+    person: document.getElementById('person').value.trim(),
+    phone: document.getElementById('phone').value.trim(),
+    type: document.getElementById('type').value === 'Borrowed' ? 'Borrowed' : 'Lent',
+    amount,
+    paid,
+    date: document.getElementById('date').value || today(),
+    dueDate,
+    note: document.getElementById('note').value.trim(),
+    status: computeStatus(amount, paid, dueDate)
+  };
+
+  const isEdit = !!document.getElementById('entryId').value;
+
+  if (isEdit) {
+    records = records.map(r => String(r.id) === String(id) ? item : r);
+  } else {
+    records.unshift(item);
+  }
+
+  localStorage.setItem('mt_local_records', JSON.stringify(records));
+
+  closeModal('formModal');
+  renderList();
+
+  showToast(isEdit ? 'Entry updated' : 'Entry added');
+
+  await postToSheet({
+    action: isEdit ? 'update' : 'add',
+    id,
+    item
+  });
+
+  setTimeout(loadData, 3000);
+}
+
+
+function openPayModal(id) {
+
+  const r = records.find(x => String(x.id) === String(id));
+  if (!r) return;
+
+  payMaxBalance = Math.max(0, r.amount - r.paid);
+
+  document.getElementById('payEntryId').value = id;
+
+  document.getElementById('paySubtitle').textContent =
+    `${r.person} · ${formatINR(payMaxBalance)} remaining`;
+
+  document.getElementById('payAmount').value = '';
+  document.getElementById('payAmount').max = payMaxBalance;
+  document.getElementById('payDate').value = today();
+  document.getElementById('payMethod').value = 'UPI';
+  document.getElementById('payNote').value = '';
+
+  document.getElementById('payModal').classList.remove('hidden');
+}
+
+
+function fillFullBalance() {
+  document.getElementById('payAmount').value = payMaxBalance.toFixed(2);
+}
+
+
+async function submitQuickPay(e) {
+
+  e.preventDefault();
+
+  const id = document.getElementById('payEntryId').value;
+  const added = Number(document.getElementById('payAmount').value);
+  const payDate = document.getElementById('payDate').value || today();
+  const payMethod = document.getElementById('payMethod').value || 'UPI';
+  const payNote = document.getElementById('payNote').value.trim();
+
+  const r = records.find(x => String(x.id) === String(id));
+  if (!r) return;
+
+  if (!Number.isFinite(added) || added <= 0 || added > payMaxBalance) {
+    showToast('Enter an amount within the remaining balance');
+    return;
+  }
+
+  const updated = {
+    ...r,
+    paid: Math.min(r.amount, Number((r.paid + added).toFixed(2)))
+  };
+
+  updated.status = computeStatus(updated.amount, updated.paid, updated.dueDate);
+
+  records = records.map(x => String(x.id) === String(id) ? updated : x);
+
+  localStorage.setItem('mt_local_records', JSON.stringify(records));
+
+  closeModal('payModal');
+  renderList();
+
+  showToast(updated.status === 'Paid'
+    ? 'Payment logged & marked Paid!'
+    : 'Payment logged successfully');
+
+  await postToSheet({
+    action: 'addPayment',
+    id,
+    item: updated,
+    payment: {
+      entryId: id,
+      person: r.person,
+      amount: added,
+      date: payDate,
+      method: payMethod,
+      note: payNote
+    }
+  });
+
+  setTimeout(loadData, 3000);
+}
+
+
+async function deleteEntry(id) {
+
+  if (!confirm('Are you sure you want to delete this entry?')) return;
+
+  records = records.filter(r => String(r.id) !== String(id));
+
+  localStorage.setItem('mt_local_records', JSON.stringify(records));
+
+  renderList();
+
+  showToast('Entry deleted');
+
+  await postToSheet({
+    action: 'delete',
+    id
+  });
+
+  setTimeout(loadData, 3000);
+}
+
+
+function openQR(id) {
+
+  const r = records.find(x => String(x.id) === String(id));
+  if (!r) return;
+
+  const rem = Math.max(0, r.amount - r.paid);
+
+  if (rem <= 0) {
+    showToast('This entry is already paid');
+    return;
+  }
+
+  const { upiId, payeeName } = getCfg();
+
+  const note = r.note
+    ? `${r.person} - ${r.note}`
+    : r.person;
+
+  lastUpiUrl =
+    `upi://pay?pa=${encodeURIComponent(upiId)}` +
+    `&pn=${encodeURIComponent(payeeName)}` +
+    `&am=${rem.toFixed(2)}` +
+    `&cu=INR` +
+    `&tn=${encodeURIComponent(note)}`;
+
+  document.getElementById('qrSubtitle').textContent =
+    `${r.person} · ${formatINR(rem)}`;
+
+  const qrEl = document.getElementById('qrContainer');
+
+  qrEl.innerHTML = '';
+
+  new QRCode(qrEl, {
+    text: lastUpiUrl,
+    width: 190,
+    height: 190,
+    colorDark: '#172554',
+    colorLight: '#ffffff',
+    correctLevel: QRCode.CorrectLevel.H
+  });
+
+  const msg = encodeURIComponent(
+    `Hi ${r.person}, friendly reminder that ${formatINR(rem)} is pending` +
+    `${r.note ? ' for ' + r.note : ''}. You can pay via UPI: ${upiId}`
+  );
+
+  const digits = (r.phone || '').replace(/\D/g, '');
+
+  const cleanPhone = digits.length === 10
+    ? '91' + digits
+    : digits;
+
+  document.getElementById('waBtn').href =
+    cleanPhone.length >= 10
+      ? `https://wa.me/${cleanPhone}?text=${msg}`
+      : `https://wa.me/?text=${msg}`;
+
+  document.getElementById('qrModal').classList.remove('hidden');
+
+  lucide.createIcons();
+}
+
+
+async function copyUpiLink() {
+
+  try {
+
+    await navigator.clipboard.writeText(lastUpiUrl);
+    showToast('UPI link copied successfully');
+
+  } catch (err) {
+
+    showToast('Clipboard unavailable. Copy the link manually.');
+
+  }
+}
+
+
+function downloadQR() {
+
+  const canvas = document.querySelector('#qrContainer canvas');
+
+  if (!canvas) {
+    showToast('QR code not available');
+    return;
+  }
+
+  const a = document.createElement('a');
+
+  a.download = 'moneytrack-payment-qr.png';
+  a.href = canvas.toDataURL('image/png');
+
+  a.click();
+
+}
+
+
+function openSettingsModal() {
+
+  const cfg = getCfg();
+
+  document.getElementById('cfgScriptUrl').value = cfg.scriptUrl;
+  document.getElementById('cfgUpiId').value = cfg.upiId;
+  document.getElementById('cfgPayeeName').value = cfg.payeeName;
+
+  document.getElementById('settingsModal').classList.remove('hidden');
+}
+
+
+function saveSettings(e) {
+
+  e.preventDefault();
+
+  localStorage.setItem(
+    'mt_script_url',
+    document.getElementById('cfgScriptUrl').value.trim()
+  );
+
+  localStorage.setItem(
+    'mt_upi_id',
+    document.getElementById('cfgUpiId').value.trim()
+  );
+
+  localStorage.setItem(
+    'mt_payee_name',
+    document.getElementById('cfgPayeeName').value.trim()
+  );
+
+  closeModal('settingsModal');
+
+  showToast('Settings saved successfully');
+
+  loadData();
+}
+
+
+function closeModal(id) {
+  document.getElementById(id).classList.add('hidden');
+}
+
+
+document.querySelectorAll('.modal-overlay').forEach(modal => {
+  modal.addEventListener('click', e => {
+    if (e.target === modal) {
+      modal.classList.add('hidden');
+    }
+  });
+});
+
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    document.querySelectorAll('.modal-overlay').forEach(modal => {
+      modal.classList.add('hidden');
+    });
+  }
+});
+
+
+document.getElementById('currentDate').textContent =
+  new Date().toLocaleDateString('en-IN', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric'
+  });
+
+lucide.createIcons();
+
+loadData();
+</script>
+
+</body>
+</html>
