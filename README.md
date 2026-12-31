@@ -2,7 +2,7 @@
 
 A lightweight web app to track money you **lent** or **borrowed**, log partial repayments into a separate **Payments** sheet, generate scannable **UPI payment QR codes** pre-filled with the exact remaining balance, and send **WhatsApp reminders** — all synced two-way with **Google Sheets** using **Google Apps Script**.
 
-- **Live App (Cloudflare):** https://moneytrack.devanghadiyal1012.workers.dev
+- **Live App :** https://moneytrack.devanghadiyal1012.workers.dev
 - **Repository:** https://github.com/Devanghadiyal11/QRcode
 
 ---
