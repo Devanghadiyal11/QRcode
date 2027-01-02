@@ -8,7 +8,6 @@
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
 <script src="https://unpkg.com/lucide@latest"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.2.0/crypto-js.min.js"></script>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -41,7 +40,7 @@ tailwind.config = {
 </script>
 
 <style>
-* { box-sizing: border-box; }
+- { box-sizing: border-box; }
 
 body {
   font-family: Inter, sans-serif;
@@ -617,21 +616,15 @@ button { transition: all .2s ease; }
     </div>
 
     <div class="bg-indigo-50 rounded-xl p-3 flex gap-3">
-      <i data-lucide="shield-check" class="w-5 h-5 text-indigo-600 shrink-0"></i>
+      <i data-lucide="cloud" class="w-5 h-5 text-indigo-600 shrink-0"></i>
       <p class="text-[10px] text-indigo-800 leading-relaxed">
-        Connect your Google Apps Script Web App with AES-256 payload encryption to keep data encrypted in transit.
+        Connect your Google Apps Script Web App to synchronize your Lending Tracker and Payments tabs.
       </p>
     </div>
 
     <div>
       <label class="field-label">GOOGLE APPS SCRIPT URL</label>
       <input id="cfgScriptUrl" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="input-field">
-    </div>
-
-    <div>
-      <label class="field-label">ENCRYPTION SECRET KEY (AES-256)</label>
-      <input id="cfgSecretKey" type="password" value="1012" placeholder="1012" class="input-field">
-      <p class="text-[10px] text-slate-400 mt-1">Default is <code class="font-mono">1012</code>. Must match <code class="font-mono">SECRET_KEY</code> in your Google Apps Script.</p>
     </div>
 
     <div class="border-t border-slate-100 pt-4">
