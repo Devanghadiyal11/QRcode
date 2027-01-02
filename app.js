@@ -1,6 +1,7 @@
 const DEFAULT_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxjykpZQ-Ln-ung2q3mlaRf-BHim27rsbz6RidioZu1kxexKTtSEOeXsZpAhoglGmUn/exec';
 const DEFAULT_UPI_ID = 'yourname@okhdfcbank';
 const DEFAULT_PAYEE_NAME = 'Devang Hadiyal';
+const DEFAULT_SECRET_KEY = '1012';
 
 let records = [];
 let payments = [];
@@ -12,9 +13,25 @@ let toastTimer = null;
 function getCfg() {
   return {
     scriptUrl: localStorage.getItem('mt_script_url') || DEFAULT_SCRIPT_URL,
+    secretKey: localStorage.getItem('mt_secret_key') || DEFAULT_SECRET_KEY,
     upiId: localStorage.getItem('mt_upi_id') || DEFAULT_UPI_ID,
     payeeName: localStorage.getItem('mt_payee_name') || DEFAULT_PAYEE_NAME
   };
+}
+
+function encryptPayload(dataObj) {
+  const { secretKey } = getCfg();
+  return CryptoJS.AES.encrypt(JSON.stringify(dataObj), secretKey).toString();
+}
+
+function decryptPayload(cipherText) {
+  const { secretKey } = getCfg();
+  const bytes = CryptoJS.AES.decrypt(cipherText, secretKey);
+  const text = bytes.toString(CryptoJS.enc.Utf8);
+  if (!text) {
+    throw new Error('Decryption failed. Check your Secret Key in Settings.');
+  }
+  return JSON.parse(text);
 }
 
 function today() {
@@ -109,10 +126,11 @@ async function loadData() {
 
     if (!res.ok) throw new Error('Google Sheet request failed');
 
-    const json = await res.json();
+    const raw = await res.json();
+    const json = raw.encrypted ? decryptPayload(raw.payload) : raw;
 
     if (!Array.isArray(json.data)) {
-      throw new Error('Invalid Google Sheet response');
+      throw new Error(json.message || 'Invalid Google Sheet response');
     }
 
     records = json.data.map(r => {
@@ -145,6 +163,7 @@ async function loadData() {
     setSyncStatus(`Synced · ${records.length} records`, 'success');
 
   } catch (err) {
+    console.error('Load error:', err);
     try {
       records = JSON.parse(localStorage.getItem('mt_local_records') || '[]');
       payments = JSON.parse(localStorage.getItem('mt_local_payments') || '[]');
@@ -165,13 +184,18 @@ async function postToSheet(payload) {
   if (!scriptUrl) return;
 
   try {
+    const encryptedBody = JSON.stringify({
+      encrypted: true,
+      payload: encryptPayload(payload)
+    });
+
     await fetch(scriptUrl, {
       method: 'POST',
       mode: 'no-cors',
       headers: {
         'Content-Type': 'text/plain;charset=utf-8'
       },
-      body: JSON.stringify(payload)
+      body: encryptedBody
     });
   } catch (err) {
     console.error('Sheet sync error:', err);
@@ -705,6 +729,8 @@ function openSettingsModal() {
   const cfg = getCfg();
 
   document.getElementById('cfgScriptUrl').value = cfg.scriptUrl;
+  const secretEl = document.getElementById('cfgSecretKey');
+  if (secretEl) secretEl.value = cfg.secretKey;
   document.getElementById('cfgUpiId').value = cfg.upiId;
   document.getElementById('cfgPayeeName').value = cfg.payeeName;
 
@@ -718,6 +744,14 @@ function saveSettings(e) {
     'mt_script_url',
     document.getElementById('cfgScriptUrl').value.trim()
   );
+
+  const secretEl = document.getElementById('cfgSecretKey');
+  if (secretEl) {
+    localStorage.setItem(
+      'mt_secret_key',
+      secretEl.value.trim() || DEFAULT_SECRET_KEY
+    );
+  }
 
   localStorage.setItem(
     'mt_upi_id',
